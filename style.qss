@@ -1,4 +1,4 @@
-/* --- БОКОВОЕ МЕНЮ --- */
+/* sidebar */
 QWidget#Sidebar {
     background-color: #1A1A1A;
     border-top-left-radius: 15px;
@@ -6,7 +6,7 @@ QWidget#Sidebar {
     border-right: 1px solid #2A2A2A;
 }
 
-/* --- КНОПКИ МЕНЮ --- */
+/* menu buttons */
 QPushButton.menu-btn {
     color: #A0A0A0;
     background-color: transparent;
@@ -24,10 +24,9 @@ QPushButton.menu-btn:hover {
 QPushButton.menu-btn:checked {
     background-color: rgba(255, 87, 34, 0.15);
     color: #FF5722;
-    border-left: 4px solid #FF5722;
 }
 
-/* --- ЗАГОЛОВКИ --- */
+/* titles */
 QLabel.title {
     color: #FFFFFF;
     font-size: 26px;
@@ -38,7 +37,7 @@ QLabel.subtitle {
     font-size: 14px;
 }
 
-/* --- КАРТОЧКИ СТАТИСТИКИ --- */
+/* */
 QFrame.card {
     background-color: #1E1E1E;
     border-radius: 12px;
@@ -48,7 +47,6 @@ QFrame.card:hover {
     border: 1px solid #FF5722;
 }
 
-/* --- КНОПКИ ДЕЙСТВИЙ --- */
 QPushButton.primary-btn {
     background-color: #FF5722;
     color: #FFFFFF;
@@ -62,7 +60,7 @@ QPushButton.primary-btn:hover {
     background-color: #E64A19;
 }
 
-/* --- КНОПКИ УПРАВЛЕНИЯ ОКНОМ (СВЕРНУТЬ/ЗАКРЫТЬ) --- */
+/* - X */
 QPushButton.win-ctrl {
     background-color: transparent;
     color: #A0A0A0;
@@ -80,3 +78,6 @@ QPushButton.close-btn:hover {
     background-color: #E53935;
     color: #FFFFFF;
 }
+
+
+

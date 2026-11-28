@@ -17,7 +17,7 @@ if(WIN32)
     )
 endif()
 
-qt_add_resources(WorkoutFederation "resources" PREFIX "/" FILES style.qss)
+qt_add_resources(WorkoutFederation "resources" PREFIX "/" FILES style.qss app_icon.png)
 
 target_link_libraries(WorkoutFederation PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 

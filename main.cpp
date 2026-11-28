@@ -3,9 +3,9 @@
 #include "QFile"
 #include "QDebug"
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
+    QApplication::setWindowIcon(QIcon(":/app_icon.png"));
 
     QFile styleFile(":/style.qss");
     if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
