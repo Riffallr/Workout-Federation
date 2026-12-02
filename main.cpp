@@ -1,20 +1,28 @@
 #include "mainwindow.h"
+#include "databasemanager.h"
 #include "QApplication"
 #include "QFile"
 #include "QDebug"
 
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
+
+    if(!DatabaseManager::init()) {
+        qDebug() << "Error: unable to start data base";
+        return -1;
+    }
+
     QApplication::setWindowIcon(QIcon(":/app_icon.png"));
+
 
     QFile styleFile(":/style.qss");
     if (styleFile.open(QFile::ReadOnly | QFile::Text)) {
         QString styleSheet = QString::fromUtf8(styleFile.readAll());
         a.setStyleSheet(styleSheet);
         styleFile.close();
-        qDebug() << "Стили успешно загружены из ресурсов!";
+        qDebug() << "styles succesfully loaded";
     } else {
-        qDebug() << "Ошибка: не удалось загрузить стили из ресурсов.";
+        qDebug() << "Error: unable to load styles from resources";
     }
 
     MainWindow w;

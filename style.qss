@@ -79,5 +79,26 @@ QPushButton.close-btn:hover {
     color: #FFFFFF;
 }
 
+QTableWidget {
+    background-color: #1E1E1E;
+    color: #FFFFFF;
+    border: 1px solid #2A2A2A;
+    gridline-color: #2A2A2A;
+    selection-background-color: rgba(255,87,34,0.3);
+}
+
+QHeaderView::section {
+    background-color: #2A2A2A;
+    color: #A0A0A0;
+    padding: 8px;
+    border: none;
+    font-weight: bold;
+}
+
+QTableWidget::item {
+    border-bottom: 1px solid #2A2A2A;
+    padding: 5px;
+}
+
 
 

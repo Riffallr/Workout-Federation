@@ -93,9 +93,11 @@ void MainWindow::createUI() {
     // pages
     pages = new QStackedWidget();
     pages->addWidget(createDashboardPage());
+    pages->addWidget(createAthletesPage());
+    loadAthletesData();
 
     // for empty pages
-    for (int i = 1; i < 5; ++i) {
+    for (int i = 2; i < 5; ++i) {
         QWidget *emptyPage = new QWidget();
         QVBoxLayout *vbox = new QVBoxLayout(emptyPage);
         QLabel *lbl = new QLabel("Раздел в разработке..."); // <-- Исправлено
@@ -162,6 +164,52 @@ QWidget* MainWindow::createDashboardPage() {
     return page;
 }
 
+// athletes page
+QWidget* MainWindow::createAthletesPage() {
+    QWidget *page = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(30,30,30,30);
+    layout->setSpacing(20);
+
+    QLabel *title = new QLabel("Список спортсменов");
+    title->setProperty("class", "title");
+    layout->addWidget(title);
+
+    QPushButton *btnAdd = new QPushButton("Добавить спортсмена");
+    btnAdd->setProperty("class", "primary-btn");
+    btnAdd->setFixedWidth(200);
+    btnAdd->setCursor(Qt::PointingHandCursor);
+    connect(btnAdd, &QPushButton::clicked, this, &MainWindow::addAthlete);
+
+    QPushButton *btnDelete = new QPushButton("Удалить спортсмена");
+    btnDelete->setStyleSheet("background-color: #E53935; color: white; border: none; border-radius: 8px; padding: 10px 20px; font-weight: bold; font-size: 14px;");
+    btnDelete->setFixedWidth(200);
+    btnDelete->setCursor(Qt::PointingHandCursor);
+    connect(btnDelete, &QPushButton::clicked, this, &MainWindow::deleteAthlete);
+
+
+    QHBoxLayout *topLayout = new QHBoxLayout();
+    topLayout->addWidget(btnAdd);
+    topLayout->addWidget(btnDelete);
+    topLayout->addStretch();
+    layout->addLayout(topLayout);
+
+    QTableWidget *table = new QTableWidget();
+    table->setColumnCount(6);
+    table->setHorizontalHeaderLabels({"ID", "ФИО", "Клуб", "Разряд", "Тренер", "Возврастная группа"});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->verticalHeader()->setVisible(false);
+
+    connect(table, &QTableWidget::doubleClicked, this, &MainWindow::editAthlete);
+
+    layout->addWidget(table);
+    // loadAthletesData();
+    return page;
+}
+
+
 void MainWindow::switchPage(int index) {
     for (int i = 0; i < menuButtons.size(); ++i) {
         menuButtons[i]->setChecked(i == index);
@@ -172,20 +220,37 @@ void MainWindow::switchPage(int index) {
 
     if (currentWidget == nextWidget) return;
 
+    QTableWidget *table = nextWidget->findChild<QTableWidget*>();
+
     pages->setCurrentIndex(index);
 
-    QGraphicsOpacityEffect *effect = new QGraphicsOpacityEffect(nextWidget);
-    nextWidget->setGraphicsEffect(effect);
+    if (table) {
+        QGraphicsOpacityEffect *effect = new QGraphicsOpacityEffect(table->viewport());
+        table->viewport()->setGraphicsEffect(effect);
 
-    QPropertyAnimation *animation = new QPropertyAnimation(effect, "opacity");
-    animation->setDuration(500);
-    animation->setStartValue(0.0);
-    animation->setEndValue(1.0);
-    animation->start(QAbstractAnimation::DeleteWhenStopped);
+        QPropertyAnimation *animation = new QPropertyAnimation(effect, "opacity");
+        animation->setDuration(1000);
+        animation->setStartValue(0.0);
+        animation->setEndValue(1.0);
+        animation->start(QAbstractAnimation::DeleteWhenStopped);
 
-    connect(animation, &QPropertyAnimation::finished, [nextWidget]() {
-        nextWidget->setGraphicsEffect(nullptr);
-    });
+        connect(animation, &QPropertyAnimation::finished, [table]() {
+            table->viewport()->setGraphicsEffect(nullptr);
+        });
+    } else {
+        QGraphicsOpacityEffect *effect = new QGraphicsOpacityEffect(nextWidget);
+        nextWidget->setGraphicsEffect(effect);
+
+        QPropertyAnimation *animation = new QPropertyAnimation(effect, "opacity");
+        animation->setDuration(300);
+        animation->setStartValue(0.0);
+        animation->setEndValue(1.0);
+        animation->start(QAbstractAnimation::DeleteWhenStopped);
+
+        connect(animation, &QPropertyAnimation::finished, [nextWidget]() {
+            nextWidget->setGraphicsEffect(nullptr);
+        });
+    }
 }
 
 void MainWindow::mousePressEvent(QMouseEvent *event) {
@@ -214,3 +279,167 @@ void MainWindow::paintEvent(QPaintEvent *event) {
 
 
 
+void MainWindow::loadAthletesData() {
+    QWidget *athletesPage = pages->widget(1);
+    QTableWidget *table = athletesPage->findChild<QTableWidget*>();
+    if (!table) {
+        return;
+    }
+    table->setRowCount(0);
+
+    QSqlQuery query;
+    query.exec("SELECT id, full_name, club, rank, trainer, age_group FROM athletes");
+
+    int row = 0;
+    while(query.next()) {
+        table->insertRow(row);
+
+        QTableWidgetItem *idItem = new QTableWidgetItem(query.value(0).toString());
+        table->setItem(row, 0, idItem);
+
+
+        table->setItem(row, 1, new QTableWidgetItem(query.value(1).toString()));
+        table->setItem(row, 2, new QTableWidgetItem(query.value(2).toString()));
+        table->setItem(row, 3, new QTableWidgetItem(query.value(3).toString()));
+        table->setItem(row, 4, new QTableWidgetItem(query.value(4).toString()));
+        table->setItem(row, 5, new QTableWidgetItem(query.value(5).toString()));
+        row++;
+    }
+
+    table->setColumnHidden(0, true);
+}
+
+void MainWindow::addAthlete() {
+    QDialog dialog(this);
+    dialog.setWindowTitle("Добавление спортсмена");
+    dialog.setStyleSheet("QDialog {background-color: #1E1E1E; color: white; }" "QLabel { color: white; } " "QLineEdit {background-color: #2A2A2A; color: white; border: 11px solid #444; padding: 5px; border-radius: 4px; }");
+
+    QFormLayout *formLayout = new QFormLayout(&dialog);
+
+
+    QLineEdit *nameInput = new QLineEdit(&dialog);
+    QLineEdit *clubInput = new QLineEdit(&dialog);
+    QLineEdit *rankInput = new QLineEdit(&dialog);
+    QLineEdit *trainerInput = new QLineEdit(&dialog);
+    QLineEdit *ageInput = new QLineEdit(&dialog);
+
+    formLayout->addRow("ФИО:", nameInput);
+    formLayout->addRow("Клуб:", clubInput);
+    formLayout->addRow("Разряд:", rankInput);
+    formLayout->addRow("Тренер:", trainerInput);
+    formLayout->addRow("Возврастная группа:", ageInput);
+
+    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    formLayout->addRow(buttonBox);
+
+    if(dialog.exec() == QDialog::Accepted) {
+        QSqlQuery query;
+        query.prepare("INSERT INTO athletes (full_name, club, rank, trainer, age_group) VALUES (:name, :club, :rank, :trainer, :age)");
+        query.bindValue(":name", nameInput->text());
+        query.bindValue(":club", clubInput->text());
+        query.bindValue(":rank", rankInput->text());
+        query.bindValue(":trainer", trainerInput->text());
+        query.bindValue(":age", ageInput->text());
+
+
+        if (query.exec()) {
+            qDebug() << "athlete successfully added";
+            loadAthletesData();
+        } else {
+            qDebug() << "Error: error of add athlete: " << query.lastError().text();
+        }
+    }
+}
+
+void MainWindow::deleteAthlete() {
+    QWidget  *athletesPage = pages->widget(1);
+    QTableWidget *table = athletesPage->findChild<QTableWidget*>();
+    if (!table) {
+    return;
+    }
+
+    int currentRow = table->currentRow();
+    if (currentRow < 0) {
+        qDebug() << "String is not selected";
+        return;
+    }
+
+
+    QString name = table->item(currentRow, 0)->text();
+    QSqlQuery query;
+    query.prepare("DELETE FROM athletes WHERE full_name = :name");
+    query.bindValue(":name", name);
+
+    if (query.exec()) {
+        qDebug() << "Athlete was deleted successfully: " << name;
+        loadAthletesData();
+    } else {
+        qDebug() << "Error: athlete not deleted: " << query.lastError().text();
+    }
+}
+
+void MainWindow::editAthlete(const QModelIndex &index) {
+    if (!index.isValid()) {
+        return;
+    }
+
+    QWidget *athletesPage = pages->widget(1);
+    QTableWidget *table = athletesPage->findChild<QTableWidget*>();
+    if (!table) {
+        return;
+    }
+
+    int row = index.row();
+
+    QString athleteId = table->item(row, 0)->text();
+
+    QString currentName = table->item(row, 1)->text();
+    QString currentClub = table->item(row, 2)->text();
+    QString currentRank = table->item(row, 3)->text();
+    QString currentTrainer = table->item(row, 4)->text();
+    QString currentAge = table->item(row, 5)->text();
+
+    QDialog dialog(this);
+    dialog.setWindowTitle("Редактирование спортсмена");
+    dialog.setStyleSheet("QDialog {background-color: #1E1E1E; color: white; }"
+                         "QLabel { color: white; } "
+                         "QLineEdit {background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; }");
+    QFormLayout *formLayout = new QFormLayout(&dialog);
+    QLineEdit *nameInput = new QLineEdit(currentName, &dialog);
+    QLineEdit *clubInput = new QLineEdit(currentClub, &dialog);
+    QLineEdit *rankInput = new QLineEdit(currentRank, &dialog);
+    QLineEdit *trainerInput = new QLineEdit(currentTrainer, &dialog);
+    QLineEdit *ageInput = new QLineEdit(currentAge, &dialog);
+
+    formLayout->addRow("ФИО: ", nameInput);
+    formLayout->addRow("Клуб: ", clubInput);
+    formLayout->addRow("Разряд: ", rankInput);
+    formLayout->addRow("Тренер: ", trainerInput);
+    formLayout->addRow("Возврастная группа: ", ageInput);
+
+
+    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    formLayout->addRow(buttonBox);
+
+    if (dialog.exec() == QDialog::Accepted) {
+        QSqlQuery query;
+        query.prepare("UPDATE athletes SET full_name = :name, club = :club, rank = :rank, trainer = :trainer, age_group = :age WHERE id = :id");
+        query.bindValue(":name", nameInput->text());
+        query.bindValue(":club", clubInput->text());
+        query.bindValue(":rank", rankInput->text());
+        query.bindValue(":trainer", trainerInput->text());
+        query.bindValue(":age", ageInput->text());
+        query.bindValue(":id", athleteId);
+
+        if (query.exec()) {
+            qDebug() << "Athlete updated";
+            loadAthletesData();
+        } else {
+            qDebug() << "Error: athleted failed to update" << query.lastError().text();
+        }
+    }
+}

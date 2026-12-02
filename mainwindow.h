@@ -17,6 +17,15 @@
 #include "QGraphicsOpacityEffect"
 #include "QGraphicsDropShadowEffect"
 #include "QMouseEvent"
+#include "QTableWidget"
+#include "QHeaderView"
+#include "QSql"
+#include "QSqlError"
+#include "QDialog"
+#include "QFormLayout"
+#include "QLineEdit"
+#include "QDialogButtonBox"
+#include "QSqlQuery"
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -35,11 +44,19 @@ private:
     void switchPage(int index);
     QWidget* createDashboardPage();
 
+    QWidget* createAthletesPage();
+
     QWidget *centralWidget;
     QStackedWidget *pages;
     QPoint m_dragPosition;
 
     QList<QPushButton*> menuButtons;
+
+    void loadAthletesData();
+private slots:
+    void addAthlete();
+    void deleteAthlete();
+    void editAthlete(const QModelIndex &index);
 };
 
 #endif // MAINWINDOW_H
