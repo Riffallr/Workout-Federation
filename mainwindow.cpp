@@ -182,7 +182,7 @@ QWidget* MainWindow::createAthletesPage() {
     connect(btnAdd, &QPushButton::clicked, this, &MainWindow::addAthlete);
 
     QPushButton *btnDelete = new QPushButton("Удалить спортсмена");
-    btnDelete->setStyleSheet("background-color: #E53935; color: white; border: none; border-radius: 8px; padding: 10px 20px; font-weight: bold; font-size: 14px;");
+    btnDelete->setProperty("class", "primary-btn");
     btnDelete->setFixedWidth(200);
     btnDelete->setCursor(Qt::PointingHandCursor);
     connect(btnDelete, &QPushButton::clicked, this, &MainWindow::deleteAthlete);
@@ -357,7 +357,7 @@ void MainWindow::deleteAthlete() {
     QWidget  *athletesPage = pages->widget(1);
     QTableWidget *table = athletesPage->findChild<QTableWidget*>();
     if (!table) {
-    return;
+        return;
     }
 
     int currentRow = table->currentRow();
@@ -369,8 +369,8 @@ void MainWindow::deleteAthlete() {
 
     QString name = table->item(currentRow, 0)->text();
     QSqlQuery query;
-    query.prepare("DELETE FROM athletes WHERE full_name = :name");
-    query.bindValue(":name", name);
+    query.prepare("DELETE FROM athletes WHERE id = :id");
+    query.bindValue(":id", name);
 
     if (query.exec()) {
         qDebug() << "Athlete was deleted successfully: " << name;
