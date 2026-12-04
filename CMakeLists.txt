@@ -9,7 +9,7 @@ find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Sql)
 
 qt_standard_project_setup()
 
-qt_add_executable(WorkoutFederation main.cpp mainwindow.cpp mainwindow.h mainwindow.ui databasemanager.h databasemanager.cpp)
+qt_add_executable(WorkoutFederation main.cpp mainwindow.cpp mainwindow.h mainwindow.ui databasemanager.h databasemanager.cpp logindialog.h logindialog.cpp app.rc)
 
 if(WIN32)
     set_target_properties(WorkoutFederation PROPERTIES WIN32_EXECUTABLE TRUE)

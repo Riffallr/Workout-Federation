@@ -1,8 +1,11 @@
 #include "mainwindow.h"
 #include "databasemanager.h"
+#include "logindialog.h"
+
 #include "QApplication"
 #include "QFile"
 #include "QDebug"
+#include "QIcon"
 
 int main(int argc, char *argv[]) {
     QApplication a(argc, argv);
@@ -25,7 +28,12 @@ int main(int argc, char *argv[]) {
         qDebug() << "Error: unable to load styles from resources";
     }
 
-    MainWindow w;
-    w.show();
-    return a.exec();
+    LoginDialog login;
+    if (login.exec() == QDialog::Accepted) {
+        MainWindow w;
+        w.show();
+        return a.exec();
+    }
+
+    return 0;
 }

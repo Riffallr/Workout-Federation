@@ -12,6 +12,16 @@ bool DatabaseManager::init() {
     QSqlQuery query;
     query.exec("CREATE TABLE IF NOT EXISTS athletes(" "id INTEGER PRIMARY KEY AUTOINCREMENT, " "full_name TEXT NOT NULL, " "club TEXT, " "rank TEXT, " "trainer TEXT, " "age_group TEXT)");
 
+    query.exec("CREATE TABLE IF NOT EXISTS users(" "id INTEGER PRIMARY KEY AUTOINCREMENT, " "role TEXT NOT NULL, " "password TEXT NOT NULL)");
+
+    query.exec("SELECT COUNT(*) FROM users");
+    if (query.next() && query.value(0).toInt() == 0) {
+        query.exec("INSERT INTO users (role, password) VALUES ('Администратор', 'admin')");
+        query.exec("INSERT INTO users (role, password) VALUES ('Секретарь', '1234')");
+        query.exec("INSERT INTO users (role, password) VALUES ('Судья', '1111')");
+        qDebug() << "Пользователи созданы!";
+    }
+
     qDebug() << "database success";
     return true;
 }
