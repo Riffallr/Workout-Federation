@@ -62,8 +62,8 @@ private:
 
     QWidget* createJudgingPage();
 
-    QWidget* createApplicationsPage_Placeholder(); //
-    QWidget* createProtocolsPage_Placeholder(); //
+    QWidget* createApplicationsPage();
+    QWidget* createProtocolsPage();
 private slots:
     void addAthlete();
     void deleteAthlete();

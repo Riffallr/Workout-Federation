@@ -104,9 +104,9 @@ void MainWindow::createUI() {
     pages = new QStackedWidget();
     pages->addWidget(createDashboardPage()); // 0
     pages->addWidget(createAthletesPage()); // 1
-    pages->addWidget(createApplicationsPage_Placeholder()); // 2 (inactive)
+    pages->addWidget(createApplicationsPage());
     pages->addWidget(createJudgingPage()); // 3
-    pages->addWidget(createProtocolsPage_Placeholder()); // 4 (inactive)
+    pages->addWidget(createProtocolsPage());
 
     loadAthletesData();
 
@@ -579,16 +579,55 @@ QWidget* MainWindow::createJudgingPage() {
     return page;
 }
 
-QWidget* MainWindow::createApplicationsPage_Placeholder() {
+QWidget* MainWindow::createApplicationsPage() {
     QWidget *page = new QWidget();
     QVBoxLayout *layout = new QVBoxLayout(page);
 
     return page;
 }
 
-QWidget* MainWindow::createProtocolsPage_Placeholder() {
+QWidget* MainWindow::createProtocolsPage() {
     QWidget *page = new QWidget();
     QVBoxLayout *layout = new QVBoxLayout(page);
 
+    layout->setContentsMargins(30,30,30,30);
+    layout->setSpacing(20);
+
+
+    QLabel *title = new QLabel("Итоговые протоколы");
+    title->setProperty("class", "title");
+    layout->addWidget(title);
+
+    QTableWidget *table = new QTableWidget();
+    table->setObjectName("protocolsTable");
+    table->setColumnCount(5);
+    table->setHorizontalHeaderLabels({"Спортсмен","Оценка 1", "Оценка 2", "Оценка 3", "Итоговый балл"});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->verticalHeader()->setVisible(false);
+
+    QSqlQuery query;
+    query.exec("SELECT athlete_name, score1, score2, score3, final_score FROM performances ORDER BY final_score DESC");
+
+    int row = 0;
+    while (query.next()) {
+        table->insertRow(row);
+        table->setItem(row, 0, new QTableWidgetItem(query.value(0).toString()));
+        table->setItem(row, 1, new QTableWidgetItem(QString::number(query.value(1).toDouble(), 'f', 1)));
+        table->setItem(row, 2, new QTableWidgetItem(QString::number(query.value(2).toDouble(), 'f', 1)));
+        table->setItem(row, 3, new QTableWidgetItem(QString::number(query.value(3).toDouble(), 'f', 1)));
+
+        QTableWidgetItem *finalItem = new QTableWidgetItem(QString::number(query.value(4).toDouble(), 'f', 1));
+
+        finalItem->setForeground(QColor("#FF5722"));
+        QFont font = finalItem->font();
+        font.setBold(true);
+        finalItem->setFont(font);
+        table->setItem(row, 4, finalItem);
+
+        row++;
+    }
+
+    layout->addWidget(table);
     return page;
 }
