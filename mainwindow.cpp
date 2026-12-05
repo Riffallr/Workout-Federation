@@ -1,7 +1,7 @@
 #include "mainwindow.h"
 
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+MainWindow::MainWindow(QString userRole, QWidget *parent) : QMainWindow(parent), currentRole(userRole) {
     setWindowFlags(Qt::FramelessWindowHint);
     setAttribute(Qt::WA_TranslucentBackground);
     resize(1100, 700);
@@ -45,12 +45,22 @@ void MainWindow::createUI() {
             switchPage(i);
         });
 
+        if (currentRole == "Судья") {
+            if (i == 1 || i == 2) {
+                btn->hide();
+            }
+        } else if (currentRole == "Секретарь") {
+            if (i == 3) {
+                btn->hide();
+            }
+        }
+
         menuButtons.append(btn);
         sidebarLayout->addWidget(btn);
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.1\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.4\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 

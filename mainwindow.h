@@ -31,7 +31,7 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    MainWindow(QWidget *parent = nullptr);
+    MainWindow(QString userRole, QWidget *parent = nullptr);
     ~MainWindow();
 
 protected:
@@ -53,6 +53,8 @@ private:
     QList<QPushButton*> menuButtons;
 
     void loadAthletesData();
+
+    QString currentRole;
 private slots:
     void addAthlete();
     void deleteAthlete();

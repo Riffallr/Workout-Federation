@@ -30,7 +30,10 @@ int main(int argc, char *argv[]) {
 
     LoginDialog login;
     if (login.exec() == QDialog::Accepted) {
-        MainWindow w;
+        QString userRole = login.getRole();
+
+
+        MainWindow w(userRole);
         w.show();
         return a.exec();
     }

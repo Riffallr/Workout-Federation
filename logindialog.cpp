@@ -2,7 +2,7 @@
 
 LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent) {
     setWindowTitle("Авторизация");
-    setFixedSize(350,250);
+    setFixedSize(400,350);
     setStyleSheet("QDialog {background-color: #1E1E1E; color: white; }"
                   "QLabel { color: white; font-size: 14px; }"
                   "QLineEdit, QComboBox {background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 8px; border-radius: 4px; font-size: 14px; }"
@@ -33,6 +33,12 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent) {
     btnLogin->setCursor(Qt::PointingHandCursor);
     connect(btnLogin, &QPushButton::clicked, this, &LoginDialog::checkLogin);
     layout->addWidget(btnLogin);
+
+    QLabel *footerText = new QLabel("Версия 1.4 Автор: Riffall");
+    footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 15px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
+    footerText->setAlignment(Qt::AlignCenter | Qt::AlignBottom);
+
+    layout->addWidget(footerText);
 }
 
 void LoginDialog::checkLogin(){
