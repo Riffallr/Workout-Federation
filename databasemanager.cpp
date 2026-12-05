@@ -22,6 +22,19 @@ bool DatabaseManager::init() {
         qDebug() << "Пользователи созданы!";
     }
 
+    query.exec("CREATE TABLE IF NOT EXISTS performances ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "athlete_name TEXT NOT NULL, "
+               "score1 REAL, "
+               "score2 REAL, "
+               "score3 REAL, "
+               "final_score REAL)"
+    );
+
+
+
+
+
     qDebug() << "database success";
     return true;
 }

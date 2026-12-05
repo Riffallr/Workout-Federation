@@ -102,20 +102,13 @@ void MainWindow::createUI() {
 
     // pages
     pages = new QStackedWidget();
-    pages->addWidget(createDashboardPage());
-    pages->addWidget(createAthletesPage());
-    loadAthletesData();
+    pages->addWidget(createDashboardPage()); // 0
+    pages->addWidget(createAthletesPage()); // 1
+    pages->addWidget(createApplicationsPage_Placeholder()); // 2 (inactive)
+    pages->addWidget(createJudgingPage()); // 3
+    pages->addWidget(createProtocolsPage_Placeholder()); // 4 (inactive)
 
-    // for empty pages
-    for (int i = 2; i < 5; ++i) {
-        QWidget *emptyPage = new QWidget();
-        QVBoxLayout *vbox = new QVBoxLayout(emptyPage);
-        QLabel *lbl = new QLabel("Раздел в разработке..."); // <-- Исправлено
-        lbl->setAlignment(Qt::AlignCenter);
-        lbl->setStyleSheet("color: #666; font-size: 24px;");
-        vbox->addWidget(lbl);
-        pages->addWidget(emptyPage);
-    }
+    loadAthletesData();
 
     contentLayout->addWidget(pages);
     mainLayout->addWidget(contentArea);
@@ -452,4 +445,150 @@ void MainWindow::editAthlete(const QModelIndex &index) {
             qDebug() << "Error: athleted failed to update" << query.lastError().text();
         }
     }
+}
+
+QWidget* MainWindow::createJudgingPage() {
+    QWidget *page = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(30,30,30,30);
+    layout->setSpacing(20);
+
+    QLabel *title = new QLabel("Судейство");
+    title->setProperty("class", "title");
+    layout->addWidget(title);
+
+    QFrame *card = new QFrame();
+    card->setProperty("class", "card");
+    QVBoxLayout *cardLayout = new QVBoxLayout(card);
+    cardLayout->setContentsMargins(20,20,20,20);
+    cardLayout->setSpacing(15);
+
+    // choose athlete
+    QHBoxLayout *athleteLayout = new QHBoxLayout();
+    QLabel *athleteLabel = new QLabel("Спортсмен: ");
+    athleteLabel->setStyleSheet("color: white; font-size: 14px");
+    QComboBox *athleteCombo = new QComboBox();
+    athleteCombo->setObjectName("judgeAthleteCombo");
+    athleteCombo->setStyleSheet("background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px;");
+
+
+    // loading athletes in list
+    QSqlQuery query;
+    query.exec("SELECT full_name FROM athletes");
+    while (query.next()) {
+        athleteCombo->addItem(query.value(0).toString());
+    }
+
+    athleteLayout->addWidget(athleteLabel);
+    athleteLayout->addWidget(athleteCombo);
+    cardLayout->addLayout(athleteLayout);
+
+    // scores field
+    QHBoxLayout *scoresLayout = new QHBoxLayout();
+    QList<QDoubleSpinBox*> spinBoxes;
+
+    for (int i = 1; i <= 3; ++i) {
+        QVBoxLayout *vbox = new QVBoxLayout();
+        QLabel *lbl = new QLabel(QString("Судья %1:").arg(i));
+        lbl->setStyleSheet("color: #A0A0A0;");
+
+        QDoubleSpinBox *spin = new QDoubleSpinBox();
+        spin->setRange(0.0, 10.0);
+        spin->setSingleStep(0.1);
+        spin->setDecimals(1);
+        spin->setStyleSheet("background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; font-size: 16px; font-weight: bold;");
+
+        vbox->addWidget(lbl);
+        vbox->addWidget(spin);
+        scoresLayout->addLayout(vbox);
+        spinBoxes.append(spin);
+    }
+
+    cardLayout->addLayout(scoresLayout);
+
+    QHBoxLayout *resultLayout = new QHBoxLayout();
+    QLabel *resultLabel = new QLabel("Итоговый балл:");
+    resultLabel->setStyleSheet("color: white; font-size: 16px; font-weight: bold");
+
+
+    QLineEdit *resultInput = new QLineEdit();
+    resultInput->setObjectName("judgeResultInput");
+    resultInput->setReadOnly(true);
+    resultInput->setStyleSheet("background-color: #121212; color: #FF5722; border: 1px solid #FF5722; padding: 5px; border-radius: 4px; font-size: 18px; font-weight: bold;");
+
+    resultLayout->addWidget(resultLabel);
+    resultLayout->addWidget(resultInput);
+    cardLayout->addLayout(resultLayout);
+
+
+    layout->addWidget(card);
+
+    // calc button
+    QPushButton *calcBtn = new QPushButton("Рассчитать итоговый балл");
+    calcBtn->setProperty("class", "primary-btn");
+    calcBtn->setFixedWidth(250);
+    calcBtn->setCursor(Qt::PointingHandCursor);
+
+    QHBoxLayout *btnLayout = new QHBoxLayout();
+    btnLayout->addWidget(calcBtn);
+    btnLayout->addStretch();
+    layout->addLayout(btnLayout);
+
+    // button logic
+
+    connect(calcBtn, &QPushButton::clicked, this, [this, spinBoxes, resultInput, athleteCombo]() {
+        QList<double> scores;
+        for (auto spin : spinBoxes) {
+            scores.append(spin->value());
+        }
+
+        std::sort(scores.begin(), scores.end());
+        double finalScore = scores[1];
+
+        resultInput->setText(QString::number(finalScore, 'f', 1));
+    });
+
+    QPushButton *saveBtn = new QPushButton("Сохранить результат");
+    saveBtn->setProperty("class", "primary-btn");
+    saveBtn->setFixedWidth(250);
+    saveBtn->setCursor(Qt::PointingHandCursor);
+    btnLayout->addWidget(saveBtn);
+    btnLayout->addStretch();
+
+    connect(saveBtn, &QPushButton::clicked, this, [this, spinBoxes, resultInput, athleteCombo]() {
+        QString athlete = athleteCombo->currentText();
+        if (athlete.isEmpty() || resultInput->text().isEmpty()) {
+            return;
+        }
+        QSqlQuery q;
+        q.prepare("INSERT INTO performances (athlete_name, score1, score2, score3, final_score) VALUES (:name, :s1, :s2, :s3, :final)");
+        q.bindValue(":name", athlete);
+        q.bindValue(":s1", spinBoxes[0]->value());
+        q.bindValue(":s2", spinBoxes[1]->value());
+        q.bindValue(":s3", spinBoxes[2]->value());
+        q.bindValue(":final", resultInput->text().toDouble());
+
+        if (q.exec()) {
+            qDebug() << "Result saved";
+        } else {
+            qDebug() << "Error: " << q.lastError().text();
+        }
+    });
+
+    layout->addStretch();
+    return page;
+}
+
+QWidget* MainWindow::createApplicationsPage_Placeholder() {
+    QWidget *page = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(page);
+
+    return page;
+}
+
+QWidget* MainWindow::createProtocolsPage_Placeholder() {
+    QWidget *page = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(page);
+
+    return page;
 }

@@ -26,6 +26,10 @@
 #include "QLineEdit"
 #include "QDialogButtonBox"
 #include "QSqlQuery"
+#include "QComboBox"
+#include "QDoubleSpinBox"
+#include "QList"
+
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -55,6 +59,11 @@ private:
     void loadAthletesData();
 
     QString currentRole;
+
+    QWidget* createJudgingPage();
+
+    QWidget* createApplicationsPage_Placeholder(); //
+    QWidget* createProtocolsPage_Placeholder(); //
 private slots:
     void addAthlete();
     void deleteAthlete();
