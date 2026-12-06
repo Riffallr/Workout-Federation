@@ -31,6 +31,12 @@ bool DatabaseManager::init() {
                "final_score REAL)"
     );
 
+    query.exec("CREATE TABLE IF NOT EXISTS applications ("
+               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+               "athlete_name TEXT NOT NULL, "
+               "competition_name TEXT NOT NULL, "
+               "status TEXT NOT NULL)"
+    );
 
 
 

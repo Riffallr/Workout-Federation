@@ -71,6 +71,9 @@ private slots:
     void addAthlete();
     void deleteAthlete();
     void editAthlete(const QModelIndex &index);
+
+    void addApplication();
+    void updateApplicationStatus();
 };
 
 #endif // MAINWINDOW_H

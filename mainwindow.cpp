@@ -60,7 +60,7 @@ void MainWindow::createUI() {
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.7\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.8\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 
@@ -582,7 +582,71 @@ QWidget* MainWindow::createJudgingPage() {
 QWidget* MainWindow::createApplicationsPage() {
     QWidget *page = new QWidget();
     QVBoxLayout *layout = new QVBoxLayout(page);
+    layout->setContentsMargins(30,30,30,30);
+    layout->setSpacing(20);
 
+    QLabel *title = new QLabel("Заявки на участие");
+    title->setProperty("class", "title");
+    layout->addWidget(title);
+
+    QPushButton *btnAdd = new QPushButton("Подать заявку");
+    btnAdd->setProperty("class", "primary-btn");
+    btnAdd->setFixedWidth(250);
+    btnAdd->setCursor(Qt::PointingHandCursor);
+
+    connect(btnAdd, &QPushButton::clicked, this, &MainWindow::addApplication);
+
+    QPushButton *btnApprove = new QPushButton("Допустить");
+    btnApprove->setProperty("class", "primary-btn");
+    btnApprove->setCursor(Qt::PointingHandCursor);
+    btnApprove->setFixedWidth(125);
+    btnApprove->setStyleSheet("background-color: #2E7D32;");
+
+
+    connect(btnApprove, &QPushButton::clicked, this, &MainWindow::updateApplicationStatus);
+
+    QHBoxLayout *topLayout = new QHBoxLayout();
+    topLayout->addWidget(btnAdd);
+    topLayout->addSpacing(10);
+    topLayout->addWidget(btnApprove);
+    topLayout->addStretch();
+    layout->addLayout(topLayout);
+
+    QTableWidget *table = new QTableWidget();
+    table->setObjectName("applicationsTable");
+    table->setColumnCount(4);
+    table->setHorizontalHeaderLabels({"ID", "Спортсмен", "Соревнование", "Статус"});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->verticalHeader()->setVisible(false);
+    table->setColumnHidden(0, true);
+
+    QSqlQuery query;;
+    query.exec("SELECT id, athlete_name, competition_name, status FROM applications");
+
+
+    int row = 0;
+    while (query.next()) {
+        table->insertRow(row);
+        table->setItem(row, 0, new QTableWidgetItem(query.value(0).toString()));
+        table->setItem(row, 1, new QTableWidgetItem(query.value(1).toString()));
+        table->setItem(row, 2, new QTableWidgetItem(query.value(2).toString()));
+
+        QTableWidgetItem *statusItem = new QTableWidgetItem(query.value(3).toString());
+        if (query.value(3).toString() == "Допущен") {
+            statusItem->setForeground(QColor("#2E7D32")); // green
+        } else if (query.value(3).toString() == "Отклонён") {
+            statusItem->setForeground(QColor("#E53935")); // red
+        } else {
+            statusItem->setForeground(QColor("#FFA000")); // yellow
+        }
+        table->setItem(row, 3, statusItem);
+
+        row++;
+    }
+
+    layout->addWidget(table);
     return page;
 }
 
@@ -666,4 +730,84 @@ QWidget* MainWindow::createProtocolsPage() {
 
     layout->addWidget(table);
     return page;
+}
+
+
+
+void MainWindow::addApplication() {
+    QDialog dialog(this);
+    dialog.setWindowTitle("Новая заявка");
+    dialog.setStyleSheet("QDialog {background-color: #1E1E1E; color: white; } QLabel { color: white; } QComboBox, QLineEdit {background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; }");
+
+    QFormLayout *formLayout = new QFormLayout(&dialog);
+
+    QComboBox *athleteCombo = new QComboBox(&dialog);
+    QComboBox *compCombo = new QComboBox(&dialog);
+    compCombo->addItems({"Чемпионат города", "Кубок области", "Всероссийские соревнования"});
+
+    QSqlQuery query;
+    query.exec("SELECT full_name FROM athletes");
+    while (query.next()) {
+        athleteCombo->addItem(query.value(0).toString());
+    }
+
+
+    formLayout->addRow("Спортсмен:", athleteCombo);
+    formLayout->addRow("Соревнование", compCombo);
+
+    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    formLayout->addRow(buttonBox);
+
+    if (dialog.exec() == QDialog::Accepted) {
+        QSqlQuery q;
+        q.prepare("INSERT INTO applications (athlete_name, competition_name, status) VALUES (:name, :comp, 'На рассмотрении')");
+        q.bindValue(":name", athleteCombo->currentText());
+        q.bindValue(":comp", compCombo->currentText());
+
+        if (q.exec()) {
+            qDebug() << "Application created";
+            int currentIndex = pages->currentIndex();
+            pages->removeWidget(pages->widget(2));
+            pages->insertWidget(2, createApplicationsPage());
+            pages->setCurrentIndex(currentIndex);
+        } else {
+            qDebug() << "Error: " << q.lastError().text();
+        }
+    }
+}
+
+void MainWindow::updateApplicationStatus() {
+    QWidget *appsPage = pages->widget(2);
+    QTableWidget *table = appsPage->findChild<QTableWidget*>();
+    if (!table) {
+        return;
+    }
+
+    int currentRow = table->currentRow();
+    if (currentRow < 0) {
+        qDebug() << "Choose application";
+        return;
+    }
+
+    QString appId = table->item(currentRow, 0)->text();
+    QString currentStatus = table->item(currentRow, 3)->text();
+
+    QString newStatus = (currentStatus == "Допущен") ? "Отклонён" : "Допущен";
+
+    QSqlQuery query;
+    query.prepare("UPDATE applications SET status = :status WHERE id = :id");
+    query.bindValue(":status", newStatus);
+    query.bindValue(":id", appId);
+
+    if (query.exec()) {
+        qDebug() << "Status updated to: " << newStatus;
+        int currentIndex = pages->currentIndex();
+        pages->removeWidget(pages->widget(2));
+        pages->insertWidget(2, createApplicationsPage());
+        pages->setCurrentIndex(currentIndex);
+    } else {
+        qDebug() << "Error: update error: " << query.lastError().text();
+    }
 }
