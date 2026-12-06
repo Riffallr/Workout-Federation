@@ -60,7 +60,7 @@ void MainWindow::createUI() {
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.4\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.7\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 
@@ -598,6 +598,16 @@ QWidget* MainWindow::createProtocolsPage() {
     title->setProperty("class", "title");
     layout->addWidget(title);
 
+    QPushButton *btnExport = new QPushButton("Экспорт в CSV");
+    btnExport->setProperty("class", "primary-btn");
+    btnExport->setFixedWidth(250);
+    btnExport->setCursor(Qt::PointingHandCursor);
+
+    QHBoxLayout *topLayout = new QHBoxLayout();
+    topLayout->addWidget(btnExport);
+    topLayout->addStretch();
+    layout->addLayout(topLayout);
+
     QTableWidget *table = new QTableWidget();
     table->setObjectName("protocolsTable");
     table->setColumnCount(5);
@@ -627,6 +637,32 @@ QWidget* MainWindow::createProtocolsPage() {
 
         row++;
     }
+
+    // export button
+    connect(btnExport, &QPushButton::clicked, this, [this, table]() {
+        QString fileName = QFileDialog::getSaveFileName(this, "Сохранить протокол", "protocol.csv", "CSV Files (*.csv)");
+
+        if (fileName.isEmpty()) {
+            return;
+        }
+
+        QFile file(fileName);
+        if (file.open(QIODevice::WriteOnly | QIODevice::Text)) {
+            QTextStream out(&file);
+
+            out.setEncoding(QStringConverter::Utf8);
+            file.write("\xEF\xBB\xBF");
+            out << "Спортсмен;Оценка 1;Оценка 2;Оценка 3;Итоговый балл\n";
+
+            for (int i = 0; i < table->rowCount(); ++i) {
+                out << table->item(i, 0)->text() << ";" << table->item(i, 1)->text() << ";" << table->item(i, 2)->text() << ";" << table->item(i, 3)->text() << ";" << table->item(i, 4)->text() << "\n";
+            }
+            file.close();
+            qDebug() << "File saved successfully: " << fileName;
+        } else {
+            qDebug() << "Error: cannot to open file";
+        }
+    });
 
     layout->addWidget(table);
     return page;
