@@ -60,7 +60,7 @@ void MainWindow::createUI() {
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.8\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.9\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 
@@ -81,9 +81,10 @@ void MainWindow::createUI() {
     QHBoxLayout *topBarLayout = new QHBoxLayout(topBar);
     topBarLayout->setContentsMargins(20, 0, 0, 0);
 
-    QLabel *pageTitle = new QLabel("Обзор");
-    pageTitle->setProperty("class", "subtitle");
-    topBarLayout->addWidget(pageTitle);
+    QLabel *roleLabel = new QLabel("Вы вошли как: " + currentRole);
+    roleLabel->setProperty("class", "subtitle");
+    roleLabel->setStyleSheet("color: #FF5722; font-weight: bold; font-size: 14px;");
+    topBarLayout->addWidget(roleLabel);
     topBarLayout->addStretch();
 
     QPushButton *btnMin = new QPushButton("—");
@@ -104,9 +105,9 @@ void MainWindow::createUI() {
     pages = new QStackedWidget();
     pages->addWidget(createDashboardPage()); // 0
     pages->addWidget(createAthletesPage()); // 1
-    pages->addWidget(createApplicationsPage());
+    pages->addWidget(createApplicationsPage()); // 2
     pages->addWidget(createJudgingPage()); // 3
-    pages->addWidget(createProtocolsPage());
+    pages->addWidget(createProtocolsPage()); // 4
 
     loadAthletesData();
 
@@ -125,15 +126,26 @@ QWidget* MainWindow::createDashboardPage() {
     title->setProperty("class", "title");
     layout->addWidget(title);
 
-    QLabel *subtitle = new QLabel("Управление соревнованиями по воркауту (дисциплина Фристайл)");
+    QLabel *subtitle = new QLabel("Управление соревнованиями по воркауту");
     subtitle->setProperty("class", "subtitle");
     layout->addWidget(subtitle);
 
     QHBoxLayout *cardsLayout = new QHBoxLayout();
     cardsLayout->setSpacing(20);
 
+    int athletesCount = 0, appsCount = 0, judgesCount = 3, compsCount = 3;
+
+    QSqlQuery q;
+    if (q.exec("SELECT COUNT(*) FROM athletes") && q.next()) athletesCount = q.value(0).toInt();
+    if (q.exec("SELECT COUNT(*) FROM applications WHERE status = 'На рассмотрении'") && q.next()) appsCount = q.value(0).toInt();
+
     QStringList cardTitles = {"Всего спортсменов", "Активных заявок", "Судей", "Соревнований"};
-    QStringList cardValues = {"156", "24", "12", "3"};
+    QStringList cardValues = {
+        QString::number(athletesCount),
+        QString::number(appsCount),
+        QString::number(judgesCount),
+        QString::number(compsCount)
+    };
 
     for (int i = 0; i < 4; ++i) {
         QFrame *card = new QFrame();
@@ -337,7 +349,13 @@ void MainWindow::addAthlete() {
     connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     formLayout->addRow(buttonBox);
 
+
     if(dialog.exec() == QDialog::Accepted) {
+        if (nameInput->text().trimmed().isEmpty()) {
+            QMessageBox::warning(this, "Ошибка", "Поле 'ФИО' не может быть пустым");
+            return;
+        }
+
         QSqlQuery query;
         query.prepare("INSERT INTO athletes (full_name, club, rank, trainer, age_group) VALUES (:name, :club, :rank, :trainer, :age)");
         query.bindValue(":name", nameInput->text());
@@ -429,6 +447,10 @@ void MainWindow::editAthlete(const QModelIndex &index) {
     formLayout->addRow(buttonBox);
 
     if (dialog.exec() == QDialog::Accepted) {
+        if (nameInput->text().trimmed().isEmpty()) {
+            QMessageBox::warning(this, "Ошибка", "Поле 'ФИО' не может быть пустым");
+            return;
+        }
         QSqlQuery query;
         query.prepare("UPDATE athletes SET full_name = :name, club = :club, rank = :rank, trainer = :trainer, age_group = :age WHERE id = :id");
         query.bindValue(":name", nameInput->text());

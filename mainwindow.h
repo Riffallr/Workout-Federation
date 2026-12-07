@@ -32,6 +32,7 @@
 #include "QComboBox"
 #include "QDoubleSpinBox"
 #include "QList"
+#include "QMessageBox"
 
 
 class MainWindow : public QMainWindow {
