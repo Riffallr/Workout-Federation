@@ -60,7 +60,7 @@ void MainWindow::createUI() {
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.9.51\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.9.5\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 
