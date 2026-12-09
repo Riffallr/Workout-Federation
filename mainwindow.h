@@ -33,6 +33,7 @@
 #include "QDoubleSpinBox"
 #include "QList"
 #include "QMessageBox"
+#include "QDateEdit"
 
 
 class MainWindow : public QMainWindow {
@@ -68,6 +69,9 @@ private:
 
     QWidget* createApplicationsPage();
     QWidget* createProtocolsPage();
+
+
+    QWidget* createCompetitionsPage();
 private slots:
     void addAthlete();
     void deleteAthlete();
@@ -75,6 +79,8 @@ private slots:
 
     void addApplication();
     void updateApplicationStatus();
+
+    void addCompetition();
 };
 
 #endif // MAINWINDOW_H

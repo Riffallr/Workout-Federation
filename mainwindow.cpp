@@ -32,7 +32,7 @@ void MainWindow::createUI() {
     logo->setStyleSheet("color: white; font-size: 20px; font-weight: 900; margin-bottom: 30px;");
     sidebarLayout->addWidget(logo);
 
-    QStringList menuItems = {"Главная", "Спортсмены", "Заявки", "Судейство", "Протоколы"};
+    QStringList menuItems = {"Главная", "Спортсмены", "Заявки", "Судейство", "Протоколы", "Соревнования"};
     for (int i = 0; i < menuItems.size(); ++i) {
         QPushButton *btn = new QPushButton(menuItems[i]);
         btn->setProperty("class", "menu-btn");
@@ -60,7 +60,7 @@ void MainWindow::createUI() {
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.9\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.9.51\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 
@@ -108,6 +108,7 @@ void MainWindow::createUI() {
     pages->addWidget(createApplicationsPage()); // 2
     pages->addWidget(createJudgingPage()); // 3
     pages->addWidget(createProtocolsPage()); // 4
+    pages->addWidget(createCompetitionsPage()); // 5
 
     loadAthletesData();
 
@@ -133,11 +134,19 @@ QWidget* MainWindow::createDashboardPage() {
     QHBoxLayout *cardsLayout = new QHBoxLayout();
     cardsLayout->setSpacing(20);
 
-    int athletesCount = 0, appsCount = 0, judgesCount = 3, compsCount = 3;
+    int athletesCount = 0, appsCount = 0, judgesCount = 3, compsCount = 0;
 
     QSqlQuery q;
-    if (q.exec("SELECT COUNT(*) FROM athletes") && q.next()) athletesCount = q.value(0).toInt();
-    if (q.exec("SELECT COUNT(*) FROM applications WHERE status = 'На рассмотрении'") && q.next()) appsCount = q.value(0).toInt();
+    if (q.exec("SELECT COUNT(*) FROM athletes") && q.next()) {
+        athletesCount = q.value(0).toInt();
+    }
+    if (q.exec("SELECT COUNT(*) FROM applications WHERE status = 'На рассмотрении'") && q.next()) {
+        appsCount = q.value(0).toInt();
+    }
+    if (q.exec("SELECT COUNT(*) FROM competitions") && q.next()) {
+        compsCount = q.value(0).toInt();
+    }
+
 
     QStringList cardTitles = {"Всего спортсменов", "Активных заявок", "Судей", "Соревнований"};
     QStringList cardValues = {
@@ -169,6 +178,7 @@ QWidget* MainWindow::createDashboardPage() {
     actionBtn->setProperty("class", "primary-btn");
     actionBtn->setFixedWidth(250);
     actionBtn->setCursor(Qt::PointingHandCursor);
+    connect(actionBtn, &QPushButton::clicked, this, &MainWindow::addCompetition);
 
     QHBoxLayout *btnLayout = new QHBoxLayout();
     btnLayout->addWidget(actionBtn);
@@ -485,6 +495,23 @@ QWidget* MainWindow::createJudgingPage() {
     cardLayout->setContentsMargins(20,20,20,20);
     cardLayout->setSpacing(15);
 
+    // choose comp
+    QHBoxLayout *compLayout = new QHBoxLayout();
+    QLabel *compLabel = new QLabel("Соревнование: ");
+    compLabel->setStyleSheet("color: white; font-size: 14px");
+    QComboBox *compCombo = new QComboBox();
+    compCombo->setStyleSheet("background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px;");
+
+    QSqlQuery qComp;
+    qComp.exec("SELECT name FROM competitions");
+    while (qComp.next()) {
+        compCombo->addItem(qComp.value(0).toString());
+    }
+
+    compLayout->addWidget(compLabel);
+    compLayout->addWidget(compCombo);
+    cardLayout->addLayout(compLayout);
+
     // choose athlete
     QHBoxLayout *athleteLayout = new QHBoxLayout();
     QLabel *athleteLabel = new QLabel("Спортсмен: ");
@@ -494,18 +521,31 @@ QWidget* MainWindow::createJudgingPage() {
     athleteCombo->setStyleSheet("background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px;");
 
 
-    // loading athletes in list
-    QSqlQuery query;
-    query.exec("SELECT full_name FROM athletes");
-    while (query.next()) {
-        athleteCombo->addItem(query.value(0).toString());
-    }
-
     athleteLayout->addWidget(athleteLabel);
     athleteLayout->addWidget(athleteCombo);
     cardLayout->addLayout(athleteLayout);
 
-    // scores field
+    auto updateAthletes = [this, athleteCombo](const QString &compName) {
+        athleteCombo->clear();
+        if (compName.isEmpty()) return;
+
+        QSqlQuery q;
+        q.prepare("SELECT athlete_name FROM applications WHERE status = 'Допущен' AND competition_name = :comp");
+        q.bindValue(":comp", compName);
+        q.exec();
+        while (q.next()) {
+            athleteCombo->addItem(q.value(0).toString());
+        }
+    };
+
+    connect(compCombo, &QComboBox::currentTextChanged, this, updateAthletes);
+
+    // load athletes
+    if (compCombo->count() > 0) {
+        updateAthletes(compCombo->currentText());
+    }
+
+
     QHBoxLayout *scoresLayout = new QHBoxLayout();
     QList<QDoubleSpinBox*> spinBoxes;
 
@@ -532,7 +572,6 @@ QWidget* MainWindow::createJudgingPage() {
     QLabel *resultLabel = new QLabel("Итоговый балл:");
     resultLabel->setStyleSheet("color: white; font-size: 16px; font-weight: bold");
 
-
     QLineEdit *resultInput = new QLineEdit();
     resultInput->setObjectName("judgeResultInput");
     resultInput->setReadOnly(true);
@@ -542,10 +581,8 @@ QWidget* MainWindow::createJudgingPage() {
     resultLayout->addWidget(resultInput);
     cardLayout->addLayout(resultLayout);
 
-
     layout->addWidget(card);
 
-    // calc button
     QPushButton *calcBtn = new QPushButton("Рассчитать итоговый балл");
     calcBtn->setProperty("class", "primary-btn");
     calcBtn->setFixedWidth(250);
@@ -555,8 +592,6 @@ QWidget* MainWindow::createJudgingPage() {
     btnLayout->addWidget(calcBtn);
     btnLayout->addStretch();
     layout->addLayout(btnLayout);
-
-    // button logic
 
     connect(calcBtn, &QPushButton::clicked, this, [this, spinBoxes, resultInput, athleteCombo]() {
         QList<double> scores;
@@ -765,8 +800,11 @@ void MainWindow::addApplication() {
 
     QComboBox *athleteCombo = new QComboBox(&dialog);
     QComboBox *compCombo = new QComboBox(&dialog);
-    compCombo->addItems({"Чемпионат города", "Кубок области", "Всероссийские соревнования"});
-
+    QSqlQuery qComp;
+    qComp.exec("SELECT name FROM competitions");
+    while (qComp.next()) {
+        compCombo->addItem(qComp.value(0).toString());
+    }
     QSqlQuery query;
     query.exec("SELECT full_name FROM athletes");
     while (query.next()) {
@@ -831,5 +869,89 @@ void MainWindow::updateApplicationStatus() {
         pages->setCurrentIndex(currentIndex);
     } else {
         qDebug() << "Error: update error: " << query.lastError().text();
+    }
+}
+
+QWidget* MainWindow::createCompetitionsPage() {
+    QWidget *page = new QWidget();
+    QVBoxLayout *layout = new QVBoxLayout(page);
+
+    layout->setContentsMargins(30,30,30,30);
+    layout->setSpacing(20);
+
+    QLabel *title = new QLabel("Соревнования");
+    title->setProperty("class", "title");
+    layout->addWidget(title);
+
+    QTableWidget *table = new QTableWidget();
+    table->setColumnCount(3);
+    table->setHorizontalHeaderLabels({"ID", "Название", "Дата"});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    table->verticalHeader()->setVisible(false);
+    table->setColumnHidden(0, true);
+
+    QSqlQuery query;
+    query.exec("SELECT id, name, date FROM competitions ORDER BY date");
+
+    int row = 0;
+    while (query.next()) {
+        table->insertRow(row);
+        table->setItem(row, 0, new QTableWidgetItem(query.value(0).toString()));
+        table->setItem(row, 1, new QTableWidgetItem(query.value(1).toString()));
+        table->setItem(row, 2, new QTableWidgetItem(query.value(2).toString()));
+        row++;
+    }
+
+    layout->addWidget(table); // step 4
+
+    return page;
+}
+
+
+void MainWindow::addCompetition() {
+    QDialog dialog(this);
+    dialog.setWindowTitle("Создать соревнование");
+    dialog.setStyleSheet("QDialog {background-color: #1E1E1E; color: white; } "
+                         "QLabel { color: white; } "
+                         "QLineEdit, QDateEdit {background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; }");
+
+    QFormLayout *formLayout = new QFormLayout(&dialog);
+
+    QLineEdit *nameInput = new QLineEdit(&dialog);
+    QDateEdit *dateInput = new QDateEdit(QDate::currentDate(), &dialog);
+    dateInput->setCalendarPopup(true);
+    dateInput->setStyleSheet("QDateEdit { background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; } "
+                             "QCalendarWidget QWidget { background-color: #1E1E1E; color: white; }");
+
+    formLayout->addRow("Название:", nameInput);
+    formLayout->addRow("Дата:", dateInput);
+
+    QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttonBox, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    formLayout->addRow(buttonBox);
+
+    if (dialog.exec() == QDialog::Accepted) {
+        if (nameInput->text().trimmed().isEmpty()) {
+            QMessageBox::warning(this, "Ошибка", "Введите название соревнования!");
+            return;
+        }
+
+        QSqlQuery q;
+        q.prepare("INSERT INTO competitions (name, date) VALUES (:name, :date)");
+        q.bindValue(":name", nameInput->text());
+        q.bindValue(":date", dateInput->date().toString("dd.MM.yyyy"));
+
+        if (q.exec()) {
+            QMessageBox::information(this, "Успех", "Соревнование успешно создано!");
+
+            int currentIndex = pages->currentIndex();
+            pages->removeWidget(pages->widget(5));
+            pages->insertWidget(5, createCompetitionsPage());
+            pages->setCurrentIndex(currentIndex);
+        } else {
+            qDebug() << "Error: " << q.lastError().text();
+        }
     }
 }
