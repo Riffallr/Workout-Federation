@@ -60,7 +60,7 @@ void MainWindow::createUI() {
     }
     sidebarLayout->addStretch();
 
-    QLabel *footerText = new QLabel("Версия 1.9.5\nАвтор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.9.6\nАвтор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 20px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignLeft | Qt::AlignBottom);
 
@@ -662,10 +662,20 @@ QWidget* MainWindow::createApplicationsPage() {
 
     connect(btnApprove, &QPushButton::clicked, this, &MainWindow::updateApplicationStatus);
 
+    QPushButton *btnReject = new QPushButton("Отклонить");
+    btnReject->setProperty("class", "primary-btn");
+    btnReject->setCursor(Qt::PointingHandCursor);
+    btnReject->setFixedWidth(125);
+    btnReject->setStyleSheet("background-color: #E53935");
+
+    connect(btnReject, &QPushButton::clicked, this, &MainWindow::rejectApplication);
+
     QHBoxLayout *topLayout = new QHBoxLayout();
     topLayout->addWidget(btnAdd);
     topLayout->addSpacing(10);
     topLayout->addWidget(btnApprove);
+    topLayout->addSpacing(10);
+    topLayout->addWidget(btnReject);
     topLayout->addStretch();
     layout->addLayout(topLayout);
 
@@ -838,6 +848,36 @@ void MainWindow::addApplication() {
     }
 }
 
+void MainWindow::rejectApplication() {
+    QWidget *appsPage = pages->widget(2);
+    QTableWidget *table = appsPage->findChild<QTableWidget*>();
+    if (!table) {
+        return;
+    }
+
+    int currentRow = table->currentRow();
+    if (currentRow < 0) {
+        qDebug() << "choose application";
+        return;
+    }
+
+    QString appId = table->item(currentRow, 0)->text();
+
+    QSqlQuery query;
+    query.prepare("UPDATE applications SET status = 'Отклонён' WHERE id = :id");
+    query.bindValue(":id", appId);
+
+    if (query.exec()) {
+        qDebug() << "application rejected";
+        int currentIndex = pages->currentIndex();
+        pages->removeWidget(pages->widget(2));
+        pages->insertWidget(2, createApplicationsPage());
+        pages->setCurrentIndex(currentIndex);
+    } else {
+        qDebug() << "error: " << query.lastError().text();
+    }
+}
+
 void MainWindow::updateApplicationStatus() {
     QWidget *appsPage = pages->widget(2);
     QTableWidget *table = appsPage->findChild<QTableWidget*>();
@@ -955,3 +995,4 @@ void MainWindow::addCompetition() {
         }
     }
 }
+

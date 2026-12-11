@@ -34,7 +34,7 @@ LoginDialog::LoginDialog(QWidget *parent) : QDialog(parent) {
     connect(btnLogin, &QPushButton::clicked, this, &LoginDialog::checkLogin);
     layout->addWidget(btnLogin);
 
-    QLabel *footerText = new QLabel("Версия 1.9.5 Автор: Riffall");
+    QLabel *footerText = new QLabel("Версия 1.9.6 Автор: Riffall");
     footerText->setStyleSheet("color: #666666; font-size: 12px; padding-left: 15px; margin-bottom: 10px; font-family: 'Segoe UI', Mluvka, sans-serif; font-weight: bold;");
     footerText->setAlignment(Qt::AlignCenter | Qt::AlignBottom);
 

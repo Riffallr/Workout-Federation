@@ -81,6 +81,8 @@ private slots:
     void updateApplicationStatus();
 
     void addCompetition();
+
+    void rejectApplication();
 };
 
 #endif // MAINWINDOW_H
