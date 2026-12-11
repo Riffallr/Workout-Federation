@@ -1,8 +1,15 @@
 #include "databasemanager.h"
 
 bool DatabaseManager::init() {
-    QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE");
-    db.setDatabaseName(QDir::currentPath() + "/federation.db");
+    QSqlDatabase db = QSqlDatabase::addDatabase("QPSQL");
+
+
+    db.setHostName("192.168.100.9");
+    db.setPort(5432);
+    db.setDatabaseName("federation.db");
+    db.setUserName("postgres");
+    db.setPassword("riffallr");
+
 
     if (!db.open()) {
         qDebug() << "Error: not connected to db: " << db.lastError().text();
@@ -10,9 +17,20 @@ bool DatabaseManager::init() {
     }
 
     QSqlQuery query;
-    query.exec("CREATE TABLE IF NOT EXISTS athletes(" "id INTEGER PRIMARY KEY AUTOINCREMENT, " "full_name TEXT NOT NULL, " "club TEXT, " "rank TEXT, " "trainer TEXT, " "age_group TEXT)");
+    query.exec("CREATE TABLE IF NOT EXISTS athletes ("
+               "id SERIAL PRIMARY KEY, "
+               "full_name VARCHAR(255) NOT NULL, "
+               "club VARCHAR(255), "
+               "rank VARCHAR(255), "
+               "trainer VARCHAR(255), "
+               "age_group VARCHAR(255))"
+    );
 
-    query.exec("CREATE TABLE IF NOT EXISTS users(" "id INTEGER PRIMARY KEY AUTOINCREMENT, " "role TEXT NOT NULL, " "password TEXT NOT NULL)");
+    query.exec("CREATE TABLE IF NOT EXISTS users ("
+               "id SERIAL PRIMARY KEY, "
+               "role VARCHAR(50) NOT NULL, "
+               "password VARCHAR(50) NOT NULL)"
+    );
 
     query.exec("SELECT COUNT(*) FROM users");
     if (query.next() && query.value(0).toInt() == 0) {
@@ -23,30 +41,25 @@ bool DatabaseManager::init() {
     }
 
     query.exec("CREATE TABLE IF NOT EXISTS performances ("
-               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-               "athlete_name TEXT NOT NULL, "
-               "score1 REAL, "
-               "score2 REAL, "
-               "score3 REAL, "
-               "final_score REAL)"
-    );
+               "id SERIAL PRIMARY KEY, "
+               "athlete_name VARCHAR(255) NOT NULL, "
+               "score1 NUMERIC(3,1), "
+               "score2 NUMERIC(3,1), "
+               "score3 NUMERIC(3,1), "
+               "final_score NUMERIC(3,1))");
 
     query.exec("CREATE TABLE IF NOT EXISTS applications ("
-               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-               "athlete_name TEXT NOT NULL, "
-               "competition_name TEXT NOT NULL, "
-               "status TEXT NOT NULL)"
-    );
+               "id SERIAL PRIMARY KEY, "
+               "athlete_name VARCHAR(255) NOT NULL, "
+               "competition_name VARCHAR(255) NOT NULL, "
+               "status VARCHAR(50) NOT NULL)");
 
     query.exec("CREATE TABLE IF NOT EXISTS competitions ("
-               "id INTEGER PRIMARY KEY AUTOINCREMENT, "
-               "name TEXT NOT NULL, "
-               "date TEXT NOT NULL)"
-    );
+               "id SERIAL PRIMARY KEY, "
+               "name VARCHAR(255) NOT NULL, "
+               "date VARCHAR(20) NOT NULL)");
 
-
-
-    qDebug() << "database success";
+    qDebug() << "Postgre db successfully initialized";
     return true;
 }
 
