@@ -72,6 +72,9 @@ private:
 
 
     QWidget* createCompetitionsPage();
+
+    QComboBox *branchFilter;
+    int currentBranchId = 0;
 private slots:
     void addAthlete();
     void deleteAthlete();

@@ -87,6 +87,35 @@ void MainWindow::createUI() {
     topBarLayout->addWidget(roleLabel);
     topBarLayout->addStretch();
 
+    QLabel *branchLabel = new QLabel("Филиал:");
+    branchLabel->setStyleSheet("color: #A0A0A0; font-size: 12px; margin-left: 20px;");
+    topBarLayout->addWidget(branchLabel);
+
+    branchFilter = new QComboBox();
+    branchFilter->setStyleSheet("background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; min-width: 150px;");
+    branchFilter->addItem("Все филиалы", 0); // id = 0
+
+    QSqlQuery qBranches;
+    qBranches.exec("SELECT id, name FROM branches");
+    while (qBranches.next()) {
+        branchFilter->addItem(qBranches.value(1).toString(), qBranches.value(0).toInt());
+    }
+
+    connect(branchFilter, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int idx) {
+        currentBranchId = branchFilter->itemData(idx).toInt();
+        loadAthletesData();
+        pages->removeWidget(pages->widget(2));
+        pages->insertWidget(2, createApplicationsPage());
+        pages->removeWidget(pages->widget(4));
+        pages->insertWidget(4, createProtocolsPage());
+        pages->removeWidget(pages->widget(5));
+        pages->insertWidget(5, createCompetitionsPage());
+        pages->removeWidget(pages->widget(0));
+        pages->insertWidget(0, createDashboardPage());
+        pages->setCurrentIndex(0);
+    });
+    topBarLayout->addWidget(branchFilter);
+
     QPushButton *btnMin = new QPushButton("—");
     btnMin->setProperty("class", "win-ctrl");
     btnMin->setCursor(Qt::PointingHandCursor);
@@ -137,14 +166,22 @@ QWidget* MainWindow::createDashboardPage() {
     int athletesCount = 0, appsCount = 0, judgesCount = 3, compsCount = 0;
 
     QSqlQuery q;
-    if (q.exec("SELECT COUNT(*) FROM athletes") && q.next()) {
-        athletesCount = q.value(0).toInt();
-    }
-    if (q.exec("SELECT COUNT(*) FROM applications WHERE status = 'На рассмотрении'") && q.next()) {
-        appsCount = q.value(0).toInt();
-    }
-    if (q.exec("SELECT COUNT(*) FROM competitions") && q.next()) {
-        compsCount = q.value(0).toInt();
+    if (currentBranchId == 0) {
+        if (q.exec("SELECT COUNT(*) FROM athletes") && q.next()) athletesCount = q.value(0).toInt();
+        if (q.exec("SELECT COUNT(*) FROM applications WHERE status = 'На рассмотрении'") && q.next()) appsCount = q.value(0).toInt();
+        if (q.exec("SELECT COUNT(*) FROM competitions") && q.next()) compsCount = q.value(0).toInt();
+    } else {
+        q.prepare("SELECT COUNT(*) FROM athletes WHERE branch_id = :b");
+        q.bindValue(":b", currentBranchId);
+        if (q.exec() && q.next()) athletesCount = q.value(0).toInt();
+
+        q.prepare("SELECT COUNT(*) FROM applications a "
+                  "JOIN athletes ath ON a.athlete_name = ath.full_name "
+                  "WHERE a.status = 'На рассмотрении' AND ath.branch_id = :b");
+        q.bindValue(":b", currentBranchId);
+        if (q.exec() && q.next()) appsCount = q.value(0).toInt();
+
+        if (q.exec("SELECT COUNT(*) FROM competitions") && q.next()) compsCount = q.value(0).toInt();
     }
 
 
@@ -220,8 +257,8 @@ QWidget* MainWindow::createAthletesPage() {
     layout->addLayout(topLayout);
 
     QTableWidget *table = new QTableWidget();
-    table->setColumnCount(6);
-    table->setHorizontalHeaderLabels({"ID", "ФИО", "Клуб", "Разряд", "Тренер", "Возврастная группа"});
+    table->setColumnCount(7);
+    table->setHorizontalHeaderLabels({"ID", "ФИО", "Клуб", "Разряд", "Тренер", "Возрастная группа", "Филиал"});
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     table->setSelectionBehavior(QAbstractItemView::SelectRows);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
@@ -240,10 +277,27 @@ void MainWindow::switchPage(int index) {
         menuButtons[i]->setChecked(i == index);
     }
 
+    if (index == 3) {
+        pages->removeWidget(pages->widget(3));
+        pages->insertWidget(3, createJudgingPage());
+    }
+
+    if (index == 4) {
+        pages->removeWidget(pages->widget(4));
+        pages->insertWidget(4, createProtocolsPage());
+    }
+
+    if (index == 5) {
+        pages->removeWidget(pages->widget(5));
+        pages->insertWidget(5, createCompetitionsPage());
+    }
+
     QWidget *currentWidget = pages->currentWidget();
     QWidget *nextWidget = pages->widget(index);
 
-    if (currentWidget == nextWidget) return;
+    if (currentWidget == nextWidget) {
+        return;
+    }
 
     QTableWidget *table = nextWidget->findChild<QTableWidget*>();
 
@@ -313,7 +367,16 @@ void MainWindow::loadAthletesData() {
     table->setRowCount(0);
 
     QSqlQuery query;
-    query.exec("SELECT id, full_name, club, rank, trainer, age_group FROM athletes");
+    if (currentBranchId == 0) {
+        query.exec("SELECT a.id, a.full_name, a.club, a.rank, a.trainer, a.age_group, b.name "
+                   "FROM athletes a LEFT JOIN branches b ON a.branch_id = b.id");
+    } else {
+        query.prepare("SELECT a.id, a.full_name, a.club, a.rank, a.trainer, a.age_group, b.name "
+                      "FROM athletes a LEFT JOIN branches b ON a.branch_id = b.id "
+                      "WHERE a.branch_id = :b");
+        query.bindValue(":b", currentBranchId);
+        query.exec();
+    }
 
     int row = 0;
     while(query.next()) {
@@ -328,6 +391,7 @@ void MainWindow::loadAthletesData() {
         table->setItem(row, 3, new QTableWidgetItem(query.value(3).toString()));
         table->setItem(row, 4, new QTableWidgetItem(query.value(4).toString()));
         table->setItem(row, 5, new QTableWidgetItem(query.value(5).toString()));
+        table->setItem(row, 6, new QTableWidgetItem(query.value(6).toString()));
         row++;
     }
 
@@ -346,13 +410,21 @@ void MainWindow::addAthlete() {
     QLineEdit *clubInput = new QLineEdit(&dialog);
     QLineEdit *rankInput = new QLineEdit(&dialog);
     QLineEdit *trainerInput = new QLineEdit(&dialog);
-    QLineEdit *ageInput = new QLineEdit(&dialog);
+    QComboBox *ageCombo = new QComboBox(&dialog);
+    ageCombo->addItems({"Юноши (13-16)", "Юниоры (16-18)", "Взрослые (18+)"});
+    QComboBox *branchCombo = new QComboBox(&dialog);
+    QSqlQuery qB;
+    qB.exec("SELECT id, name FROM branches");
+    while (qB.next()) {
+        branchCombo->addItem(qB.value(1).toString(), qB.value(0).toInt());
+    }
+    formLayout->addRow("Филиал:", branchCombo);
 
     formLayout->addRow("ФИО:", nameInput);
     formLayout->addRow("Клуб:", clubInput);
     formLayout->addRow("Разряд:", rankInput);
     formLayout->addRow("Тренер:", trainerInput);
-    formLayout->addRow("Возврастная группа:", ageInput);
+    formLayout->addRow("Возрастная группа:", ageCombo);
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
     connect(buttonBox, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
@@ -367,12 +439,13 @@ void MainWindow::addAthlete() {
         }
 
         QSqlQuery query;
-        query.prepare("INSERT INTO athletes (full_name, club, rank, trainer, age_group) VALUES (:name, :club, :rank, :trainer, :age)");
+        query.prepare("INSERT INTO athletes (full_name, club, rank, trainer, age_group, branch_id) " "VALUES (:name, :club, :rank, :trainer, :age, :branch)");
         query.bindValue(":name", nameInput->text());
         query.bindValue(":club", clubInput->text());
         query.bindValue(":rank", rankInput->text());
         query.bindValue(":trainer", trainerInput->text());
-        query.bindValue(":age", ageInput->text());
+        query.bindValue(":age", ageCombo->currentText());
+        query.bindValue(":branch", branchCombo->currentData().toInt());
 
 
         if (query.exec()) {
@@ -442,13 +515,15 @@ void MainWindow::editAthlete(const QModelIndex &index) {
     QLineEdit *clubInput = new QLineEdit(currentClub, &dialog);
     QLineEdit *rankInput = new QLineEdit(currentRank, &dialog);
     QLineEdit *trainerInput = new QLineEdit(currentTrainer, &dialog);
-    QLineEdit *ageInput = new QLineEdit(currentAge, &dialog);
+    QComboBox *ageCombo = new QComboBox(&dialog);
+    ageCombo->addItems({"Юноши (13-16)", "Юниоры (16-18)", "Взрослые (18+)"});
+    ageCombo->setCurrentText(currentAge);
 
     formLayout->addRow("ФИО: ", nameInput);
     formLayout->addRow("Клуб: ", clubInput);
     formLayout->addRow("Разряд: ", rankInput);
     formLayout->addRow("Тренер: ", trainerInput);
-    formLayout->addRow("Возврастная группа: ", ageInput);
+    formLayout->addRow("Возрастная группа: ", ageCombo);
 
 
     QDialogButtonBox *buttonBox = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
@@ -467,7 +542,7 @@ void MainWindow::editAthlete(const QModelIndex &index) {
         query.bindValue(":club", clubInput->text());
         query.bindValue(":rank", rankInput->text());
         query.bindValue(":trainer", trainerInput->text());
-        query.bindValue(":age", ageInput->text());
+        query.bindValue(":age", ageCombo->currentText());
         query.bindValue(":id", athleteId);
 
         if (query.exec()) {
@@ -530,14 +605,19 @@ QWidget* MainWindow::createJudgingPage() {
         if (compName.isEmpty()) return;
 
         QSqlQuery q;
-        q.prepare("SELECT athlete_name FROM applications WHERE status = 'Допущен' AND competition_name = :comp");
-        q.bindValue(":comp", compName);
+        if (currentBranchId == 0) {
+            q.prepare("SELECT athlete_name FROM applications WHERE status = 'Допущен' AND competition_name = :comp");
+            q.bindValue(":comp", compName);
+        } else {
+            q.prepare("SELECT a.athlete_name FROM applications a " "JOIN athletes ath ON a.athlete_name = ath.full_name " "WHERE a.status = 'Допущен' AND a.competition_name = :comp AND ath.branch_id = :b");
+            q.bindValue(":comp", compName);
+            q.bindValue(":b", currentBranchId);
+        }
         q.exec();
         while (q.next()) {
             athleteCombo->addItem(q.value(0).toString());
         }
     };
-
     connect(compCombo, &QComboBox::currentTextChanged, this, updateAthletes);
 
     // load athletes
@@ -689,8 +769,20 @@ QWidget* MainWindow::createApplicationsPage() {
     table->verticalHeader()->setVisible(false);
     table->setColumnHidden(0, true);
 
-    QSqlQuery query;;
-    query.exec("SELECT id, athlete_name, competition_name, status FROM applications");
+    QSqlQuery query;
+    if (currentBranchId == 0) {
+        query.exec("SELECT id, athlete_name, competition_name, status FROM applications");
+    } else {
+        query.prepare("SELECT a.id, a.athlete_name, a.competition_name, a.status "
+                      "FROM applications a "
+                      "JOIN athletes ath ON a.athlete_name = ath.full_name "
+                      "WHERE ath.branch_id = :b");
+        query.bindValue(":b", currentBranchId);
+        query.exec();
+    }
+
+
+
 
 
     int row = 0;
@@ -748,8 +840,17 @@ QWidget* MainWindow::createProtocolsPage() {
     table->verticalHeader()->setVisible(false);
 
     QSqlQuery query;
-    query.exec("SELECT athlete_name, score1, score2, score3, final_score FROM performances ORDER BY final_score DESC");
-
+    if (currentBranchId == 0) {
+        query.exec("SELECT athlete_name, score1, score2, score3, final_score FROM performances ORDER BY final_score DESC");
+    } else {
+        query.prepare("SELECT p.athlete_name, p.score1, p.score2, p.score3, p.final_score "
+                      "FROM performances p "
+                      "JOIN athletes ath ON p.athlete_name = ath.full_name "
+                      "WHERE ath.branch_id = :b "
+                      "ORDER BY p.final_score DESC");
+        query.bindValue(":b", currentBranchId);
+        query.exec();
+    }
     int row = 0;
     while (query.next()) {
         table->insertRow(row);
@@ -816,7 +917,13 @@ void MainWindow::addApplication() {
         compCombo->addItem(qComp.value(0).toString());
     }
     QSqlQuery query;
-    query.exec("SELECT full_name FROM athletes");
+    if (currentBranchId == 0) {
+        query.exec("SELECT full_name FROM athletes");
+    } else {
+        query.prepare("SELECT full_name FROM athletes WHERE branch_id = :b");
+        query.bindValue(":b", currentBranchId);
+        query.exec();
+    }
     while (query.next()) {
         athleteCombo->addItem(query.value(0).toString());
     }
@@ -924,15 +1031,24 @@ QWidget* MainWindow::createCompetitionsPage() {
     layout->addWidget(title);
 
     QTableWidget *table = new QTableWidget();
-    table->setColumnCount(3);
-    table->setHorizontalHeaderLabels({"ID", "Название", "Дата"});
+    table->setColumnCount(4);
+    table->setHorizontalHeaderLabels({"ID", "Название", "Дата", "Филиал"});
     table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
     table->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table->verticalHeader()->setVisible(false);
     table->setColumnHidden(0, true);
 
     QSqlQuery query;
-    query.exec("SELECT id, name, date FROM competitions ORDER BY date");
+    if (currentBranchId == 0) {
+        query.exec("SELECT c.id, c.name, c.date, b.name "
+                   "FROM competitions c LEFT JOIN branches b ON c.branch_id = b.id ORDER BY c.date");
+    } else {
+        query.prepare("SELECT c.id, c.name, c.date, b.name "
+                      "FROM competitions c LEFT JOIN branches b ON c.branch_id = b.id "
+                      "WHERE c.branch_id = :b ORDER BY c.date");
+        query.bindValue(":b", currentBranchId);
+        query.exec();
+    }
 
     int row = 0;
     while (query.next()) {
@@ -940,6 +1056,7 @@ QWidget* MainWindow::createCompetitionsPage() {
         table->setItem(row, 0, new QTableWidgetItem(query.value(0).toString()));
         table->setItem(row, 1, new QTableWidgetItem(query.value(1).toString()));
         table->setItem(row, 2, new QTableWidgetItem(query.value(2).toString()));
+        table->setItem(row, 3, new QTableWidgetItem(query.value(3).toString()));
         row++;
     }
 
@@ -957,6 +1074,15 @@ void MainWindow::addCompetition() {
                          "QLineEdit, QDateEdit {background-color: #2A2A2A; color: white; border: 1px solid #444; padding: 5px; border-radius: 4px; }");
 
     QFormLayout *formLayout = new QFormLayout(&dialog);
+
+
+    QComboBox *branchCombo = new QComboBox(&dialog);
+    QSqlQuery qB;
+    qB.exec("SELECT id, name FROM branches");
+    while (qB.next()) {
+        branchCombo->addItem(qB.value(1).toString(), qB.value(0).toInt());
+    }
+    formLayout->addRow("Филиал:", branchCombo);
 
     QLineEdit *nameInput = new QLineEdit(&dialog);
     QDateEdit *dateInput = new QDateEdit(QDate::currentDate(), &dialog);
@@ -979,9 +1105,10 @@ void MainWindow::addCompetition() {
         }
 
         QSqlQuery q;
-        q.prepare("INSERT INTO competitions (name, date) VALUES (:name, :date)");
+        q.prepare("INSERT INTO competitions (name, date, branch_id) VALUES (:name, :date, :branch)");
         q.bindValue(":name", nameInput->text());
         q.bindValue(":date", dateInput->date().toString("dd.MM.yyyy"));
+        q.bindValue(":branch", branchCombo->currentData().toInt());
 
         if (q.exec()) {
             QMessageBox::information(this, "Успех", "Соревнование успешно создано!");
